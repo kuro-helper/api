@@ -266,24 +266,29 @@ func toUserGameResponse(game db.UserGame) dto.UserGameResponse {
 		UpdatedAt:     game.UpdatedAt,
 	}
 
-	if game.GameErogs == nil {
-		return item
+	item.GameErogs = toUserGameErogsResponse(game.GameErogs)
+	return item
+}
+
+func toUserGameErogsResponse(game *db.GameErogs) *dto.UserGameErogsResponse {
+	if game == nil {
+		return nil
 	}
 
 	gameErogs := dto.UserGameErogsResponse{
-		ID:           game.GameErogs.ID,
-		BrandErogsID: game.GameErogs.BrandErogsID,
-		Name:         game.GameErogs.Name,
-		CreatedAt:    game.GameErogs.CreatedAt,
-		UpdatedAt:    game.GameErogs.UpdatedAt,
+		ID:           game.ID,
+		BrandErogsID: game.BrandErogsID,
+		Name:         game.Name,
+		CreatedAt:    game.CreatedAt,
+		UpdatedAt:    game.UpdatedAt,
 	}
 	gameErogs.Image, gameErogs.ImageFromGame = resolveErogsDisplayImage(
-		game.GameErogs.Image,
-		game.GameErogs.GameImageURL,
+		game.Image,
+		game.GameImageURL,
 	)
 
-	if game.GameErogs.BrandErogs != nil {
-		brand := game.GameErogs.BrandErogs
+	if game.BrandErogs != nil {
+		brand := game.BrandErogs
 		gameErogs.BrandErogs = &dto.UserGameBrandErogsResponse{
 			ID:        brand.ID,
 			Name:      brand.Name,
@@ -294,8 +299,7 @@ func toUserGameResponse(game db.UserGame) dto.UserGameResponse {
 		}
 	}
 
-	item.GameErogs = &gameErogs
-	return item
+	return &gameErogs
 }
 
 func toUserGamesResponse(games []db.UserGame) []dto.UserGameResponse {
