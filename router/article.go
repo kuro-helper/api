@@ -18,4 +18,12 @@ func ArticleRouter(apiGroup fiber.Router) {
 	group.Post("/", middlware.TokenAuth(true), middlware.SessionAuth(), func(c fiber.Ctx) error {
 		return handler.CreateArticleHandler(c)
 	})
+
+	group.Put("/:gameErogsId", middlware.TokenAuth(true), middlware.SessionAuth(), func(c fiber.Ctx) error {
+		return handler.UpdateArticleHandler(c)
+	})
+
+	group.Delete("/:gameErogsId", middlware.TokenAuth(true), middlware.SessionAuth(), func(c fiber.Ctx) error {
+		return handler.DeleteArticleHandler(c)
+	})
 }

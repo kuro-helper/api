@@ -77,6 +77,14 @@ func LoadUser(c fiber.Ctx) *User {
 	return &user
 }
 
+// UserID 回傳登入使用者的 ID，未登入時回傳 0。
+func UserID(c fiber.Ctx) int {
+	if me := LoadUser(c); me != nil {
+		return me.ID
+	}
+	return 0
+}
+
 func UserFromLocals(c fiber.Ctx) *User {
 	raw := c.Locals(localsKey)
 	if raw == nil {

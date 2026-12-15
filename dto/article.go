@@ -8,19 +8,18 @@ type CreateArticleRequest struct {
 	Content     string `json:"content"`
 }
 
-type ArticleUserResponse struct {
-	ID       int    `json:"id"`
-	NickName string `json:"nickName"`
-	Avatar   string `json:"avatar"`
+type UpdateArticleRequest struct {
+	Title   string `json:"title"`
+	Content string `json:"content"`
 }
 
 type ArticleResponse struct {
-	UserID      int                  `json:"userId"`
-	GameErogsID int                  `json:"gameErogsId"`
-	Title       string               `json:"title"`
-	Content     string               `json:"content"`
-	CreatedAt   time.Time            `json:"createdAt"`
-	UpdatedAt   time.Time            `json:"updatedAt"`
-	User        *ArticleUserResponse `json:"user,omitempty"`
-	GameErogs   *GameErogsResponse   `json:"gameErogs,omitempty"`
+	UserID      int                `json:"userId"`
+	GameErogsID int                `json:"gameErogsId"`
+	Title       string             `json:"title"`
+	Content     string             `json:"content"`
+	CreatedAt   time.Time          `json:"createdAt"`
+	UpdatedAt   time.Time          `json:"updatedAt"`
+	User        *AuthorResponse    `json:"user,omitempty"`
+	GameErogs   *GameErogsResponse `json:"gameErogs,omitempty"`
 }
