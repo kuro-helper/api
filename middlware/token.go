@@ -2,6 +2,7 @@ package middlware
 
 import (
 	"strings"
+	"time"
 
 	kurohelperdb "kurohelperservice/db"
 
@@ -11,6 +12,10 @@ import (
 var (
 	VaildToken = make(map[string]kurohelperdb.WebAPIToken)
 )
+
+func tokenExpired(expiresAt *time.Time, now time.Time) bool {
+	return expiresAt != nil && !now.Before(*expiresAt)
+}
 
 // 驗證有無合法Token
 func TokenAuth(requirePrivileged bool) fiber.Handler {
@@ -34,7 +39,7 @@ func TokenAuth(requirePrivileged bool) fiber.Handler {
 		token := parts[1]
 
 		tokenData, ok := VaildToken[token]
-		if !ok {
+		if !ok || tokenExpired(tokenData.ExpiresAt, time.Now()) {
 			return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
 				"error": "invalid token",
 			})
