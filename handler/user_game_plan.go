@@ -29,8 +29,7 @@ func GetUserGamePlansHandler(c fiber.Ctx) error {
 		slog.Error("GetUserGamePlansHandler GetUser", "err", err, "userId", userID)
 		return c.Status(fiber.StatusInternalServerError).JSON(dto.TResponse[any]{Message: "發生錯誤，請稍後再試", Data: nil})
 	}
-	me := session.LoadUser(c)
-	if user.PrivateGameData && (me == nil || me.ID != userID) {
+	if !canViewGameData(&user, session.UserID(c)) {
 		return c.Status(fiber.StatusForbidden).JSON(dto.TResponse[any]{Message: "無權查看該使用者的預定清單", Data: nil})
 	}
 	plans, err := db.GetUserGamePlansByUserID(db.Dbs, userID)

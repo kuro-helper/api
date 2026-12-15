@@ -39,13 +39,6 @@ func optionalTrimmedPtr(s *string) *string {
 	return &v
 }
 
-func sessionUserID(c fiber.Ctx) int {
-	if me := session.LoadUser(c); me != nil {
-		return me.ID
-	}
-	return 0
-}
-
 func GetAnnouncementsHandler(c fiber.Ctx) error {
 	category := strings.TrimSpace(c.Query("category"))
 
@@ -112,7 +105,7 @@ func CreateAnnouncementHandler(c fiber.Ctx) error {
 		})
 	}
 
-	slog.Info("CreateAnnouncementHandler success", "id", item.ID, "userId", sessionUserID(c))
+	slog.Info("CreateAnnouncementHandler success", "id", item.ID, "userId", session.UserID(c))
 	return c.Status(fiber.StatusCreated).JSON(dto.TResponse[dto.AnnouncementResponse]{
 		Message: "ok",
 		Data:    toAnnouncementResponse(item),
@@ -151,7 +144,7 @@ func DeleteAnnouncementHandler(c fiber.Ctx) error {
 		})
 	}
 
-	slog.Info("DeleteAnnouncementHandler success", "id", id, "userId", sessionUserID(c))
+	slog.Info("DeleteAnnouncementHandler success", "id", id, "userId", session.UserID(c))
 	return c.Status(fiber.StatusOK).JSON(dto.TResponse[any]{
 		Message: "ok",
 		Data:    nil,

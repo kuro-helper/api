@@ -317,6 +317,13 @@ func toGetUserGameResponse(u db.User, games []db.UserGame) dto.GetUserGameRespon
 	}
 }
 
+func canViewGameData(user *db.User, viewerID int) bool {
+	if user == nil {
+		return false
+	}
+	return !user.PrivateGameData || (viewerID > 0 && user.ID == viewerID)
+}
+
 func GetUserGameHandler(c fiber.Ctx) error {
 	id := strings.TrimSpace(c.Params("id"))
 	userID, err := strconv.Atoi(id)
@@ -353,8 +360,7 @@ func GetUserGameHandler(c fiber.Ctx) error {
 		})
 	}
 
-	me := session.LoadUser(c)
-	if user.PrivateGameData && (me == nil || me.ID != userID) {
+	if !canViewGameData(&user, session.UserID(c)) {
 		userGames = nil
 	}
 

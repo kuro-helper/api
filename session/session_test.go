@@ -5,8 +5,26 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gofiber/fiber/v3"
+	"github.com/valyala/fasthttp"
+
 	"kurohelperservice/db"
 )
+
+func TestUserID(t *testing.T) {
+	app := fiber.New()
+	c := app.AcquireCtx(&fasthttp.RequestCtx{})
+	defer app.ReleaseCtx(c)
+
+	if got := UserID(c); got != 0 {
+		t.Fatalf("guest ID = %d, want 0", got)
+	}
+
+	c.Locals(localsKey, User{ID: 7})
+	if got := UserID(c); got != 7 {
+		t.Fatalf("logged-in user ID = %d, want 7", got)
+	}
+}
 
 func TestNewUser(t *testing.T) {
 	discordID := "123456789012345678"
