@@ -31,4 +31,4 @@ jobs:
     needs: commit-lint
     uses: kuro-helper/.github/.github/workflows/go-build.yml@main
     with:
-      use_kurohelperservice: "7829be9c5a665c8f5556a43da8d357f6609ddf59"
+      use_kurohelperservice: "460a4ee5dd1e0edbe4d29ad89fea8a1e29c7006e"
