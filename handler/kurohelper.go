@@ -30,6 +30,44 @@ func toGameResponse(item db.Game) dto.GameResponse {
 	return resp
 }
 
+func GetLocalErogsGameByID(c fiber.Ctx) error {
+	id, err := strconv.Atoi(strings.TrimSpace(c.Params("id")))
+	if err != nil || id <= 0 {
+		return c.Status(fiber.StatusBadRequest).JSON(dto.TResponse[any]{
+			Message: "id 必須是大於 0 的整數",
+			Data:    nil,
+		})
+	}
+
+	game, err := db.GetGameErogsByID(db.Dbs.Preload("BrandErogs"), id)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return c.Status(fiber.StatusNotFound).JSON(dto.TResponse[any]{
+			Message: "找不到遊戲",
+			Data:    nil,
+		})
+	}
+	if err != nil {
+		slog.Error("GetLocalErogsGameByID", "err", err, "id", id)
+		return c.Status(fiber.StatusInternalServerError).JSON(dto.TResponse[any]{
+			Message: "發生錯誤，請稍後再試",
+			Data:    nil,
+		})
+	}
+
+	image, _ := resolveErogsDisplayImage(game.Image, game.GameImageURL)
+	item := dto.LocalErogsGameResponse{
+		ID:       game.ID,
+		Name:     game.Name,
+		Image:    image,
+		Category: game.Category,
+		BrandID:  game.BrandErogsID,
+	}
+	if game.BrandErogs != nil {
+		item.BrandName = game.BrandErogs.Name
+	}
+	return c.JSON(dto.TResponse[dto.LocalErogsGameResponse]{Message: "ok", Data: item})
+}
+
 func EnsureGameHandler(c fiber.Ctx) error {
 	me := session.LoadUser(c)
 	if me == nil {
