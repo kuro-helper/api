@@ -11,6 +11,10 @@ import (
 func KurohelperRouter(apiGroup fiber.Router) {
 	group := apiGroup.Group("/kurohelper")
 
+	group.Get("/game/:id", middlware.TokenAuth(false), func(c fiber.Ctx) error {
+		return handler.GetLocalErogsGameByID(c)
+	})
+
 	group.Post("/game/ensure", middlware.TokenAuth(true), middlware.SessionAuth(), func(c fiber.Ctx) error {
 		return handler.EnsureGameHandler(c)
 	})
