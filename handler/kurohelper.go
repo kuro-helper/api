@@ -143,6 +143,12 @@ func UpdateGameHandler(c fiber.Ctx) error {
 		})
 	}
 	imageURL := strings.TrimSpace(req.ImageURL)
+	if !validImageURL(imageURL) {
+		return c.Status(fiber.StatusBadRequest).JSON(dto.TResponse[any]{
+			Message: "備選封面必須是以 https:// 開頭的有效網址",
+			Data:    nil,
+		})
+	}
 
 	if err := db.UpdateGameImageURL(db.Dbs, id, imageURL, me.ID); err != nil {
 		if errors.Is(err, db.ErrNoRowsAffected) || errors.Is(err, gorm.ErrRecordNotFound) {

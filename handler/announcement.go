@@ -87,6 +87,12 @@ func CreateAnnouncementHandler(c fiber.Ctx) error {
 	icon := optionalTrimmedPtr(req.Icon)
 	thumbnail := optionalTrimmedPtr(req.Thumbnail)
 	image := optionalTrimmedPtr(req.Image)
+	if (thumbnail != nil && !validImageURL(*thumbnail)) || (image != nil && !validImageURL(*image)) {
+		return c.Status(fiber.StatusBadRequest).JSON(dto.TResponse[any]{
+			Message: "公告縮圖和大圖必須是以 https:// 開頭的有效網址",
+			Data:    nil,
+		})
+	}
 
 	if req.Category == "" || req.Title == "" || req.Content == "" {
 		slog.Warn("CreateAnnouncementHandler bad request", "reason", "empty required fields")

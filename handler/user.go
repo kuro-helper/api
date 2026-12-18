@@ -419,15 +419,27 @@ func UpdateUserHandler(c fiber.Ctx) error {
 		})
 	}
 
-	if err := validateAvatarURL(req.Avatar); err != nil {
-		slog.Warn("UpdateUserHandler bad request", "reason", "invalid avatar", "userId", userID)
-		return c.Status(fiber.StatusBadRequest).JSON(dto.TResponse[any]{
-			Message: "大頭照 URL 格式不正確（需以 http:// 或 https:// 開頭）",
-			Data:    nil,
-		})
+	updateDB := db.Dbs
+	if !validImageURL(req.Avatar) {
+		// 只允許保留資料庫中的舊 HTTP 頭像，更新其他欄位時不重寫頭像。
+		current, err := db.GetUser(db.Dbs.Select("avatar"), id)
+		if err != nil {
+			slog.Error("UpdateUserHandler load avatar", "err", err, "userId", userID)
+			return c.Status(fiber.StatusInternalServerError).JSON(dto.TResponse[any]{
+				Message: "讀取大頭照失敗，請稍後再試",
+				Data:    nil,
+			})
+		}
+		if !unchangedHTTPAvatar(req.Avatar, current.Avatar) {
+			return c.Status(fiber.StatusBadRequest).JSON(dto.TResponse[any]{
+				Message: "大頭照必須是以 https:// 開頭的有效網址",
+				Data:    nil,
+			})
+		}
+		updateDB = db.Dbs.Omit("avatar").Session(&gorm.Session{})
 	}
 
-	user, err := db.UpdateUser(db.Dbs, userID, req.NickName, req.Description, req.Avatar, req.PrivateGameData)
+	user, err := db.UpdateUser(updateDB, userID, req.NickName, req.Description, req.Avatar, req.PrivateGameData)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			slog.Warn("UpdateUserHandler not found", "id", id)
@@ -459,14 +471,8 @@ func UpdateUserHandler(c fiber.Ctx) error {
 	})
 }
 
-func validateAvatarURL(avatar string) error {
-	if avatar == "" {
-		return nil
-	}
-	if strings.HasPrefix(avatar, "http://") || strings.HasPrefix(avatar, "https://") {
-		return nil
-	}
-	return errors.New("invalid avatar url")
+func unchangedHTTPAvatar(avatar, current string) bool {
+	return avatar == strings.TrimSpace(current) && strings.HasPrefix(strings.ToLower(avatar), "http://")
 }
 
 func UpdateUserGameHandler(c fiber.Ctx) error {
