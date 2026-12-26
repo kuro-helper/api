@@ -19,17 +19,21 @@ func GetUserGamePlansHandler(c fiber.Ctx) error {
 	id := strings.TrimSpace(c.Params("id"))
 	userID, err := strconv.Atoi(id)
 	if err != nil || userID <= 0 {
+		slog.Warn("GetUserGamePlansHandler bad request", "reason", "invalid id")
 		return c.Status(fiber.StatusBadRequest).JSON(dto.TResponse[any]{Message: "id 格式錯誤", Data: nil})
 	}
 	user, err := db.GetUser(db.Dbs, strconv.Itoa(userID))
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
+			slog.Warn("GetUserGamePlansHandler not found", "userId", userID)
 			return c.Status(fiber.StatusNotFound).JSON(dto.TResponse[any]{Message: "找不到該使用者", Data: nil})
 		}
 		slog.Error("GetUserGamePlansHandler GetUser", "err", err, "userId", userID)
 		return c.Status(fiber.StatusInternalServerError).JSON(dto.TResponse[any]{Message: "發生錯誤，請稍後再試", Data: nil})
 	}
-	if !canViewGameData(&user, session.UserID(c)) {
+	viewerID := session.UserID(c)
+	if !canViewGameData(&user, viewerID) {
+		slog.Warn("GetUserGamePlansHandler forbidden", "sessionUserId", viewerID, "targetId", userID)
 		return c.Status(fiber.StatusForbidden).JSON(dto.TResponse[any]{Message: "無權查看該使用者的預定清單", Data: nil})
 	}
 	plans, err := db.GetUserGamePlansByUserID(db.Dbs, userID)
@@ -37,6 +41,7 @@ func GetUserGamePlansHandler(c fiber.Ctx) error {
 		slog.Error("GetUserGamePlansByUserID", "err", err, "userId", userID)
 		return c.Status(fiber.StatusInternalServerError).JSON(dto.TResponse[any]{Message: "發生錯誤，請稍後再試", Data: nil})
 	}
+	slog.Info("GetUserGamePlansHandler success", "userId", userID, "count", len(plans))
 	return c.Status(fiber.StatusOK).JSON(dto.TResponse[dto.GetUserGamePlansResponse]{
 		Message: "ok",
 		Data:    dto.GetUserGamePlansResponse{UserID: userID, Plans: toUserGamePlansResponse(plans)},
@@ -50,34 +55,50 @@ func ApplyUserGamePlansHandler(c fiber.Ctx) error {
 	}
 	userID, err := strconv.Atoi(strings.TrimSpace(c.Params("id")))
 	if err != nil || userID <= 0 {
+		slog.Warn("ApplyUserGamePlansHandler bad request", "reason", "invalid id", "sessionUserId", me.ID)
 		return c.Status(fiber.StatusBadRequest).JSON(dto.TResponse[any]{Message: "id 格式錯誤", Data: nil})
 	}
 	if me.ID != userID {
+		slog.Warn("ApplyUserGamePlansHandler forbidden", "sessionUserId", me.ID, "targetId", userID)
 		return c.Status(fiber.StatusForbidden).JSON(dto.TResponse[any]{Message: "無法修改他人的預定清單", Data: nil})
 	}
 	var req dto.ApplyUserGamePlansRequest
 	if err := c.Bind().Body(&req); err != nil || req.Plans == nil {
+		slog.Warn("ApplyUserGamePlansHandler bad request", "reason", "invalid body", "userId", userID)
 		return c.Status(fiber.StatusBadRequest).JSON(dto.TResponse[any]{Message: "請求格式錯誤", Data: nil})
 	}
 	inputs, err := toPlanInputs(req.Plans)
 	if err != nil {
+		slog.Warn("ApplyUserGamePlansHandler bad request", "reason", "invalid date", "userId", userID)
 		return c.Status(fiber.StatusBadRequest).JSON(dto.TResponse[any]{Message: "預定日期格式錯誤，請使用 YYYY-MM-DD", Data: nil})
 	}
 	results, err := usergameplan.ApplyPlanChanges(db.Dbs, userID, inputs)
 	if err != nil {
 		if errors.Is(err, usergameplan.ErrInvalidUserGamePlan) || errors.Is(err, db.ErrInvalidUserGamePlan) || errors.Is(err, db.ErrParameterNotFound) {
+			slog.Warn("ApplyUserGamePlansHandler bad request", "reason", "invalid plans", "userId", userID)
 			return c.Status(fiber.StatusBadRequest).JSON(dto.TResponse[any]{Message: "預定資料不合法", Data: nil})
 		}
 		if errors.Is(err, gorm.ErrRecordNotFound) {
+			slog.Warn("ApplyUserGamePlansHandler not found", "userId", userID)
 			return c.Status(fiber.StatusNotFound).JSON(dto.TResponse[any]{Message: "找不到該預定資料", Data: nil})
 		}
 		slog.Error("ApplyPlanChanges", "err", err, "userId", userID)
 		return c.Status(fiber.StatusInternalServerError).JSON(dto.TResponse[any]{Message: "儲存失敗，請稍後再試", Data: nil})
 	}
+	return respondPlanChanges(c, userID, results)
+}
+
+func respondPlanChanges(c fiber.Ctx, userID int, results []usergameplan.PlanResult) error {
+	counts := make(map[usergameplan.PlanMode]int)
 	items := make([]dto.UserGamePlanChangeResult, 0, len(results))
 	for _, result := range results {
+		counts[result.Mode]++
 		items = append(items, dto.UserGamePlanChangeResult{Mode: string(result.Mode), ID: result.ID})
 	}
+	slog.Info("ApplyUserGamePlansHandler success", "userId", userID,
+		"createCount", counts[usergameplan.PlanModeCreate],
+		"updateCount", counts[usergameplan.PlanModeUpdate],
+		"deleteCount", counts[usergameplan.PlanModeDelete])
 	return c.Status(fiber.StatusOK).JSON(dto.TResponse[dto.ApplyUserGamePlansResponse]{Message: "ok", Data: dto.ApplyUserGamePlansResponse{Results: items}})
 }
 
